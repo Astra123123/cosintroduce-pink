@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星野的个人主页</title>
+    <!-- 引入 Tailwind CSS 进行快速响应式布局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* =========================================
+           1. 主卡片边缘光流特效
+           ========================================= */
+        .glow-card-wrapper {
+            position: relative;
+            padding: 4px; /* 这个值决定了光束边框的厚度 */
+            border-radius: 2.5rem; /* iOS 风格大圆角 */
+            background: rgba(0, 0, 0, 0.3);
+            /* 黑白灰极简阴影 */
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 255, 255, 0.1) inset;
+            overflow: hidden;
+        }
+
+        .glow-card-wrapper::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            /* 圆锥渐变，黑白银色系的液态金属流动光效 */
+            background: conic-gradient(transparent, transparent, transparent, #ffffff, #a1a1aa, #3f3f46, transparent);
+            animation: spin-glow 5s linear infinite;
+        }
+
+        .glow-card-content {
+            position: relative;
+            /* 黑白灰高级深色毛玻璃内部背景 */
+            background-color: rgba(24, 24, 27, 0.7); 
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: calc(2.5rem - 4px); /* 减去边框厚度保持圆角贴合 */
+            z-index: 1;
+            box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.05);
+        }
+
+        /* 专门为长文本定制的极简灰滚动条 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        @keyframes spin-glow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* =========================================
+           2. 画廊组件：顺滑弹窗与折叠UI动画
+           ========================================= */
+        .gallery-widget {
+            position: fixed;
+            /* 使用贝塞尔曲线让展开和收起具有弹性感 */
+            transition: all 0.7s cubic-bezier(0.25, 1, 0.3, 1);
+            z-index: 50;
+        }
+
+        /* 状态A: 缩小的折叠图片堆栈 (位于右下角) */
+        .gallery-widget.collapsed {
+            bottom: 30px;
+            right: 30px;
+            width: 140px;
+            height: 100px;
+            cursor: pointer;
+        }
+
+        /* 状态B: 展开的轮播大图 (位于中心) */
+        .gallery-widget.expanded {
+            bottom: 50%;
+            right: 50%;
+            /* 配合 right 和 bottom 使用 translate 完美居中 */
+            transform: translate(50%, 50%);
+            width: 80vw;
+            height: 70vh;
+            max-width: 900px;
+            cursor: default;
+        }
+
+        /* 图片的基础样式 */
+        .gallery-img {
+            position: absolute;
+            top: 0; left: 0; 
+            width: 100%; height: 100%;
+            object-fit: cover;
+            border-radius: 0.75rem;
+            transition: all 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            background: #18181b;
+        }
+
+        /* ---- 缩起状态下的图片叠放层级与旋转 ---- */
+        .gallery-widget.collapsed .gallery-img { border: 3px solid white; } /* 拍立得照片质感 */
+        .gallery-widget.collapsed .gallery-img:nth-child(1) { transform: rotate(-6deg) translate(-8px, -8px); z-index: 3; }
+        .gallery-widget.collapsed .gallery-img:nth-child(2) { transform: rotate(2deg) translate(0px, 0px); z-index: 2; }
+        .gallery-widget.collapsed .gallery-img:nth-child(3) { transform: rotate(8deg) translate(8px, 8px); z-index: 1; }
+        .gallery-widget.collapsed .gallery-img:nth-child(n+4) { opacity: 0; pointer-events: none; } /* 隐藏多余图片 */
+
+        /* 画廊展开后的流动边缘光背板 */
+        .gallery-glow-border {
+            position: absolute;
+            inset: 0;
+            border-radius: 1rem;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 0;
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8), 0 0 20px rgba(255, 255, 255, 0.1) inset;
+        }
+        .gallery-glow-border::before {
+            content: '';
+            position: absolute;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            /* 黑白灰风格光效 */
+            background: conic-gradient(transparent, transparent, transparent, #ffffff, #a1a1aa, #3f3f46, transparent);
+            animation: spin-glow 5s linear infinite;
+        }
+        .gallery-glow-border::after {
+            content: '';
+            position: absolute;
+            inset: 2px; /* 控制发光边框的窄度为 2px */
+            background-color: rgba(24, 24, 27, 0.85); /* 深色内部打底 */
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-radius: calc(1rem - 2px);
+        }
+        .gallery-widget.expanded .gallery-glow-border {
+            opacity: 1;
+        }
+
+        /* 右下角引导气泡样式 - 黑白极简版 */
+        .guide-bubble {
+            position: absolute;
+            top: -45px;
+            left: -30px;
+            background: linear-gradient(135deg, #ffffff 0%, #e4e4e7 100%);
+            color: #18181b;
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            white-space: nowrap;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            animation: bounce-soft 2s infinite ease-in-out;
+            border: 1px solid #d4d4d8;
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+        /* 气泡的小尾巴 */
+        .guide-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            right: 25px;
+            width: 10px;
+            height: 10px;
+            background: #e4e4e7;
+            border-right: 1px solid #d4d4d8;
+            border-bottom: 1px solid #d4d4d8;
+            transform: rotate(45deg);
+        }
+        .gallery-widget.expanded .guide-bubble {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        @keyframes bounce-soft {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        /* 缩起状态下的 Hover 交互（像扇子一样散开） */
+        .gallery-widget.collapsed:hover .gallery-img:nth-child(1) { transform: rotate(-10deg) translate(-15px, -12px); }
+        .gallery-widget.collapsed:hover .gallery-img:nth-child(2) { transform: rotate(3deg) translate(4px, -2px); }
+        .gallery-widget.collapsed:hover .gallery-img:nth-child(3) { transform: rotate(12deg) translate(18px, 12px); }
+
+        /* ---- 展开状态下的轮播图片样式 ---- */
+        .gallery-widget.expanded .gallery-img {
+            opacity: 0;
+            transform: scale(0.95); /* 未激活图片轻微缩小 */
+            pointer-events: none;
+            /* 去掉原先粗糙的白框，加入极细的高级感透明边 */
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            /* 向内收缩 2px，完美露出下层的边缘光 */
+            top: 2px;
+            left: 2px;
+            width: calc(100% - 4px);
+            height: calc(100% - 4px);
+            border-radius: calc(1rem - 2px);
+        }
+        
+        .gallery-widget.expanded .gallery-img.active {
+            opacity: 1;
+            transform: scale(1) rotate(0deg); /* 激活当前图片，摆正 */
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        /* 按钮在不同状态下的透明度处理 */
+        .nav-btn {
+            transition: opacity 0.4s ease, transform 0.2s, background-color 0.2s;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .gallery-widget.expanded .nav-btn {
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 20;
+        }
+        
+        .nav-btn:active {
+            transform: translateY(-50%) scale(0.9);
+        }
+        
+        #close-btn:active {
+            transform: scale(0.9);
+        }
+
+        /* 背景流动色块动画 */
+        @keyframes blob {
+            0% { transform: translate(0px, 0px) scale(1); }
+            33% { transform: translate(30px, -50px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
+            100% { transform: translate(0px, 0px) scale(1); }
+        }
+        .animate-blob {
+            animation: blob 7s infinite;
+        }
+        .animation-delay-2000 {
+            animation-delay: 2s;
+        }
+        .animation-delay-4000 {
+            animation-delay: 4s;
+        }
+
+        /* 极简风背景暗色网格阵列 */
+        .bg-grid {
+            background-size: 40px 40px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 768px) {
+            .gallery-widget.expanded {
+                width: 90vw;
+                height: 50vh;
+            }
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-gray-200 min-h-screen w-full flex items-center justify-center font-sans overflow-x-hidden relative selection:bg-white/20">
+
+    <!-- 极简风格动态流体暗色毛玻璃背景 + 网格 -->
+    <div class="fixed inset-0 z-0 overflow-hidden pointer-events-none bg-grid">
+        <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-zinc-800 rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-blob"></div>
+        <div class="absolute top-[20%] right-[-10%] w-96 h-96 bg-gray-700 rounded-full mix-blend-screen filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
+        <div class="absolute bottom-[-20%] left-[20%] w-96 h-96 bg-slate-800 rounded-full mix-blend-screen filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
+        <!-- 添加一层极淡的黑色覆盖层，让背景更融合 -->
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-[2px]"></div>
+    </div>
+
+    <!-- =========================================
+         主页面自我介绍卡片 (修改为大容量自适应)
+         ========================================= -->
+    <main class="relative z-10 w-[92%] max-w-[900px] h-[85vh] max-h-[800px] p-2 mt-4 mb-4 flex">
+        <!-- 边缘光流容器 (撑满父级) -->
+        <div class="glow-card-wrapper w-full h-full flex">
+            <!-- 内部真实内容区域，改为横向布局，移动端竖向 -->
+            <div class="glow-card-content p-6 md:p-10 flex flex-col md:flex-row gap-8 items-center md:items-start w-full h-full">
+                
+                <!-- 绝对定位的极简小装饰 -->
+                <div class="absolute top-0 right-8 bg-gradient-to-b from-zinc-700 to-zinc-900 text-gray-300 text-xs font-black tracking-widest px-3 py-2 rounded-b-lg shadow-md z-20 border border-t-0 border-white/10">
+                    ✦ PROFILE ✦
+                </div>
+
+                <!-- 左侧：头像与基础标签区 (固定宽度) -->
+                <div class="flex flex-col items-center flex-shrink-0 w-full md:w-64 pt-4">
+                    <div class="relative w-32 h-32 md:w-44 md:h-44 rounded-full overflow-hidden border-4 border-zinc-600 shadow-[0_8px_30px_rgb(0,0,0,0.5)] flex-shrink-0 group">
+                        <!-- 加入了黑白滤镜特效，鼠标悬浮时恢复色彩。根据你的目录结构，替换为了 ./violet2.png -->
+                        <img src="./violet2.png" alt="星野的头像" class="w-full h-full object-cover group-hover:scale-110 grayscale group-hover:grayscale-0 transition-all duration-500">
+                    </div>
+                    <h2 class="text-2xl font-black mt-6 bg-clip-text text-transparent bg-gradient-to-r from-gray-100 to-gray-500">
+                        @星野
+                    </h2>
+                    <p class="text-sm text-gray-400 font-bold mt-1 mb-4">萌新Coser / 杂食党</p>
+                    
+                    <!-- 标签 -->
+                    <div class="flex flex-wrap justify-center gap-2 w-full">
+                        <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 00后狮子座</span>
+                        <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 重度奶茶依赖</span>
+                        <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 在成都</span>
+                    </div>
+                </div>
+
+                <!-- 右侧：详细文字介绍区 (占满剩余空间，且内部可滚动以容纳千字) -->
+                <div class="flex-1 w-full h-full flex flex-col min-h-0">
+                    <h1 class="text-2xl md:text-3xl font-bold mb-4 text-gray-100 flex items-center gap-2 flex-shrink-0">
+                        <span class="text-gray-500">「</span> 欢迎来到星野的异世界！ <span class="text-gray-500">」</span>
+                    </h1>
+                    
+                    <!-- 滚动文本容器 -->
+                    <div class="custom-scrollbar overflow-y-auto pr-4 h-full pb-8 text-gray-300 text-sm leading-relaxed space-y-5">
+                        
+                        <!-- 基础档案卡片 -->
+                        <div class="bg-white/5 rounded-xl p-4 border border-white/10 shadow-sm transition-colors hover:bg-white/10">
+                            <h3 class="text-base font-bold text-gray-100 mb-2 flex items-center gap-2 border-b border-white/10 pb-2">
+                                ✦ 基础档案
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-gray-300">
+                                <p>• 00后 / 狮子座</p>
+                                <p>• 现居成都</p>
+                                <p>• 社牛但间歇性自闭</p>
+                                <p>• 重度奶茶依赖</p>
+                                <p class="md:col-span-2">• 技能：会打麻将（但绝不约） / 偶尔画画写文</p>
+                            </div>
+                        </div>
+
+                        <!-- 爱好成分鉴定 -->
+                        <div class="bg-white/5 rounded-xl p-4 border border-white/10 shadow-sm transition-colors hover:bg-white/10">
+                            <h3 class="text-base font-bold text-gray-100 mb-2 flex items-center gap-2 border-b border-white/10 pb-2">
+                                ✦ 成分鉴定 (杂食党什么都吃)
+                            </h3>
+                            <ul class="space-y-3">
+                                <li><strong class="text-gray-200">🎵 正在循环：</strong>YOASOBI / Ado / 米津玄师</li>
+                                <li><strong class="text-gray-200">❤️ 国漫：</strong>《天官赐福》(花怜锁死) / 《魔道祖师》 / 《一人之下》(宝儿姐老婆) / 《刺客伍六七》 / 《罗小黑战记》</li>
+                                <li><strong class="text-gray-200">🤍 日漫：</strong>《咒术回战》(五条悟老公) / 《间谍过家家》 / 《鬼灭之刃》 / 《排球少年》 / 《文豪野犬》 / 《夏目友人帐》 / 《月刊少女野崎君》</li>
+                                <li><strong class="text-gray-200">💛 游戏：</strong>《原神》(60级老咸鱼) / 《王者荣耀》(主辅，蔡文姬/瑶妹) / 《蛋仔派对》 / 《动森》 / 《星露谷物语》 / 爱看恐怖游戏实况</li>
+                            </ul>
+                        </div>
+
+                        <!-- 掉落与扩列 -->
+                        <div class="bg-white/5 rounded-xl p-4 border border-white/10 shadow-sm transition-colors hover:bg-white/10">
+                            <h3 class="text-base font-bold text-gray-100 mb-2 flex items-center gap-2 border-b border-white/10 pb-2">
+                                ✦ 日常掉落 & 扩列
+                            </h3>
+                            <p class="mb-2">
+                                一般cos萌妹/少女角色，偶尔尝试御姐/正太。长相和皮下性格反差大，真人沙雕，声音偏萝莉。
+                            </p>
+                            <p class="mb-2">
+                                <strong class="text-gray-200">账号更新：</strong>cos日常 + 妆造花絮 + 偶尔皮下vlog。<br>
+                                <span class="text-gray-400">（日常鸽王+拖延症晚期，正片产量低。原因：社畜没时间+懒癌发作+极端天气需要冬眠/夏眠）</span>
+                            </p>
+                            <p class="text-gray-100 font-bold mt-3">✨ 🉑扩列 🉑私信 🉑要to签（看到必回！）</p>
+                        </div>
+
+                        <!-- 避雷指南 -->
+                        <div class="bg-white/5 rounded-xl p-4 border border-white/10 border-l-4 border-l-gray-500 shadow-sm transition-colors hover:bg-white/10">
+                            <h3 class="text-base font-bold text-gray-100 mb-2 flex items-center gap-2 border-b border-white/10 pb-2">
+                                ⚠️ 自行避雷指南
+                            </h3>
+                            <ul class="space-y-2 text-gray-400">
+                                <li>- 纯爱番只磕官配（拆官配达咩！），梦女/同担拒否请绕道，不拒同担但拒绝拉踩！</li>
+                                <li>- 容貌焦虑+轻微社恐，拍照表情管理差，正片可能p图过度（尽量还原！）。</li>
+                                <li>- 玻璃心，拒绝人身攻击，你骂我我就哭给你看然后拉黑（别逼我！）</li>
+                                <li>- 账号可能掉落皮下日常/碎碎念，不喜欢的宝子可以屏蔽~</li>
+                            </ul>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================
+         画廊组件 (折叠UI与居中弹窗二合一)
+         ========================================= -->
+         
+    <!-- 弹窗全屏暗色背景遮罩 -> 改为深色毛玻璃 -->
+    <div id="backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-xl opacity-0 pointer-events-none transition-all duration-500 z-40"></div>
+
+    <!-- 动态容器 -->
+    <div id="gallery" class="gallery-widget collapsed group" title="点击查看我的作品库">
+        
+        <!-- 展开状态的边缘光流背板 -->
+        <div class="gallery-glow-border pointer-events-none"></div>
+
+        <!-- 引导气泡 -->
+        <div class="guide-bubble">
+            ✨ 点击查看影像
+        </div>
+
+        <!-- 图片存放区 (加了 z-10 防止被光效背板遮挡) -->
+        <div id="images-container" class="relative w-full h-full z-10">
+            <!-- 图片由JS动态渲染注入 -->
+        </div>
+
+        <!-- 控件: 左侧三角形按钮 -->
+        <button id="prev-btn" class="nav-btn absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-xl rounded-full p-3 text-white shadow-[0_8px_30px_rgb(0,0,0,0.5)] border border-white/20">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z"/>
+            </svg>
+        </button>
+
+        <!-- 控件: 右侧三角形按钮 -->
+        <button id="next-btn" class="nav-btn absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 hover:bg-white/20 backdrop-blur-xl rounded-full p-3 text-white shadow-[0_8px_30px_rgb(0,0,0,0.5)] border border-white/20">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
+            </svg>
+        </button>
+
+        <!-- 控件: 关闭按钮 -->
+        <button id="close-btn" class="nav-btn absolute top-6 right-6 bg-white/10 hover:bg-white/20 backdrop-blur-xl rounded-full p-3 text-white shadow-[0_8px_30px_rgb(0,0,0,0.5)] border border-white/20 transition-colors">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <!-- =========================================
+         交互逻辑 JavaScript
+         ========================================= -->
+    <script>
+        // 💡 提示：如果你的 cosplay 正片图片也保存在 COSINTRODUCE 文件夹中，
+        // 你可以将下面数组里的网络链接替换为本地图片名，例如 "./cos1.jpg", "./cos2.jpg"
+        const imageUrls = [
+            "https://images.unsplash.com/photo-1498050108023-c5249f4df085?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1555066931-4365d14bab8c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+            "https://images.unsplash.com/photo-1550439062-609e1531270e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+        ];
+
+        // 获取 DOM 元素
+        const gallery = document.getElementById('gallery');
+        const backdrop = document.getElementById('backdrop');
+        const container = document.getElementById('images-container');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const closeBtn = document.getElementById('close-btn');
+
+        let currentIndex = 0;
+        let isExpanded = false;
+
+        // 1. 初始化并渲染图片
+        imageUrls.forEach((src, idx) => {
+            const img = document.createElement('img');
+            img.src = src;
+            // 默认赋予第一张图片 active 状态
+            img.className = `gallery-img ${idx === 0 ? 'active' : ''}`;
+            container.appendChild(img);
+        });
+
+        const imgElements = document.querySelectorAll('.gallery-img');
+
+        // 更新轮播图状态的函数
+        function updateCarousel() {
+            imgElements.forEach((img, idx) => {
+                if(idx === currentIndex) {
+                    img.classList.add('active');
+                } else {
+                    img.classList.remove('active');
+                }
+            });
+        }
+
+        // 2. 核心动画交互：点击右下角图片堆打开画廊
+        gallery.addEventListener('click', (e) => {
+            // 如果已经是展开状态，则不触发
+            if (!isExpanded) {
+                isExpanded = true;
+                
+                // 修改组件容器的 class，触发由 CSS 实现的位置与形变动画
+                gallery.classList.remove('collapsed');
+                gallery.classList.add('expanded');
+                
+                // 显示暗色背景遮罩
+                backdrop.classList.remove('opacity-0', 'pointer-events-none');
+                backdrop.classList.add('opacity-100');
+                
+                // 每次打开都重置到第一张
+                currentIndex = 0;
+                updateCarousel();
+            }
+        });
+
+        // 3. 关闭画廊函数
+        function closeGallery() {
+            if(isExpanded) {
+                isExpanded = false;
+                
+                gallery.classList.add('collapsed');
+                gallery.classList.remove('expanded');
+                
+                backdrop.classList.remove('opacity-100');
+                backdrop.classList.add('opacity-0', 'pointer-events-none');
+            }
+        }
+
+        // 绑定关闭事件
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // 阻止事件冒泡到画廊容器，防止立刻再次触发打开
+            closeGallery();
+        });
+
+        backdrop.addEventListener('click', closeGallery);
+
+        // 4. 图片切换逻辑
+        nextBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // 阻止事件冒泡
+            currentIndex = (currentIndex + 1) % imageUrls.length;
+            updateCarousel();
+        });
+
+        prevBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // 阻止事件冒泡
+            currentIndex = (currentIndex - 1 + imageUrls.length) % imageUrls.length;
+            updateCarousel();
+        });
+        
+        // 5. 添加键盘方向键支持
+        document.addEventListener('keydown', (e) => {
+            if(isExpanded) {
+                if(e.key === 'ArrowRight') {
+                    nextBtn.click();
+                } else if(e.key === 'ArrowLeft') {
+                    prevBtn.click();
+                } else if(e.key === 'Escape') {
+                    closeGallery();
+                }
+            }
+        });
+
+    </script>
+</body>
+</html>
