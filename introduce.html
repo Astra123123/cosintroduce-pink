@@ -105,11 +105,16 @@
             border-radius: 0.75rem;
             transition: all 0.5s cubic-bezier(0.25, 1, 0.5, 1);
             box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
-            background: #18181b;
         }
 
         /* ---- 缩起状态下的图片叠放层级与旋转 ---- */
-        .gallery-widget.collapsed .gallery-img { border: 3px solid white; } /* 拍立得照片质感 */
+        .gallery-widget.collapsed .gallery-img { 
+            border: 3px solid white; 
+            /* 收起时为了防止多张透明PNG互相叠影穿透，这里保留一层深色毛玻璃底 */
+            background: rgba(24, 24, 27, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        } /* 拍立得照片质感 */
         .gallery-widget.collapsed .gallery-img:nth-child(1) { transform: rotate(-6deg) translate(-8px, -8px); z-index: 3; }
         .gallery-widget.collapsed .gallery-img:nth-child(2) { transform: rotate(2deg) translate(0px, 0px); z-index: 2; }
         .gallery-widget.collapsed .gallery-img:nth-child(3) { transform: rotate(8deg) translate(8px, 8px); z-index: 1; }
@@ -138,7 +143,8 @@
             content: '';
             position: absolute;
             inset: 2px; /* 控制发光边框的窄度为 2px */
-            background-color: rgba(24, 24, 27, 0.85); /* 深色内部打底 */
+            /* 👇关键修改：将原本的 0.85 黑色打底改为 0.08 透明度的白色，形成高级的通透毛玻璃 */
+            background-color: rgba(255, 255, 255, 0.08); 
             backdrop-filter: blur(24px);
             -webkit-backdrop-filter: blur(24px);
             border-radius: calc(1rem - 2px);
@@ -207,6 +213,10 @@
             width: calc(100% - 4px);
             height: calc(100% - 4px);
             border-radius: calc(1rem - 2px);
+            /* 👇关键修改：展开时图片自身背景彻底透明，完全透出背后的发光毛玻璃底板 */
+            background: transparent;
+            /* 👇关键修改：将 object-fit 改为 contain，保证透明二次元角色立绘不被切断 */
+            object-fit: contain;
         }
         
         .gallery-widget.expanded .gallery-img.active {
@@ -295,8 +305,8 @@
                     ✦ PROFILE ✦
                 </div>
 
-                <!-- 左侧：头像与基础标签区 (固定宽度) -->
-                <div class="flex flex-col items-center flex-shrink-0 w-full md:w-64 pt-4">
+                <!-- 左侧：头像与基础标签区 (固定宽度)，增加了 md:h-full 以便底部对齐 -->
+                <div class="flex flex-col items-center flex-shrink-0 w-full md:w-64 pt-4 md:h-full">
                     <div class="relative w-32 h-32 md:w-44 md:h-44 rounded-full overflow-hidden border-4 border-zinc-600 shadow-[0_8px_30px_rgb(0,0,0,0.5)] flex-shrink-0 group">
                         <!-- 加入了黑白滤镜特效，鼠标悬浮时恢复色彩。根据你的目录结构，替换为了 ./violet2.png -->
                         <img src="./violet2.png" alt="星野的头像" class="w-full h-full object-cover group-hover:scale-110 grayscale group-hover:grayscale-0 transition-all duration-500">
@@ -311,6 +321,25 @@
                         <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 00后狮子座</span>
                         <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 重度奶茶依赖</span>
                         <span class="px-3 py-1 rounded-md bg-white/5 backdrop-blur-md text-gray-300 text-xs border border-white/10 shadow-sm font-bold hover:bg-white/10 transition-colors"># 在成都</span>
+                    </div>
+
+                    <!-- 真实的音频可视化播放器 (红框位置) -->
+                    <div id="audio-player-ui" title="点击播放/暂停背景音乐" class="mt-8 md:mt-auto w-full bg-white/5 rounded-xl border border-white/10 shadow-lg overflow-hidden flex flex-col relative group cursor-pointer hover:bg-white/10 transition-colors">
+                        <!-- 玻璃反光层 -->
+                        <div class="absolute inset-0 bg-gradient-to-b from-white/10 to-transparent pointer-events-none z-10"></div>
+                        <!-- 信息栏 -->
+                        <div class="px-4 pt-3 pb-1 relative z-20 flex justify-between items-center">
+                            <p class="text-[10px] text-gray-300 font-black tracking-widest uppercase flex items-center gap-2">
+                                <span id="audio-status-dot" class="w-1.5 h-1.5 rounded-full bg-gray-500 transition-colors" style="box-shadow: none;"></span>
+                                <span id="audio-status-text">CLICK TO PLAY</span>
+                            </p>
+                            <span id="audio-time" class="text-[10px] text-gray-500 font-mono">00:00</span>
+                        </div>
+                        <p class="text-xs text-gray-200 font-bold px-4 truncate relative z-20 group-hover:text-cyan-300 transition-colors">🎵 R. City - Missing You</p>
+                        <!-- Canvas 容器 -->
+                        <div class="relative w-full h-24 mt-1">
+                            <canvas id="wave-canvas" class="w-full h-full absolute inset-0"></canvas>
+                        </div>
                     </div>
                 </div>
 
@@ -343,7 +372,7 @@
                                 ✦ 成分鉴定 (杂食党什么都吃)
                             </h3>
                             <ul class="space-y-3">
-                                <li><strong class="text-gray-200">🎵 正在循环：</strong>YOASOBI / Ado / 米津玄师</li>
+                                <li><strong class="text-gray-200">🎵 正在循环：</strong>R. City / YOASOBI / Ado</li>
                                 <li><strong class="text-gray-200">❤️ 国漫：</strong>《天官赐福》(花怜锁死) / 《魔道祖师》 / 《一人之下》(宝儿姐老婆) / 《刺客伍六七》 / 《罗小黑战记》</li>
                                 <li><strong class="text-gray-200">🤍 日漫：</strong>《咒术回战》(五条悟老公) / 《间谍过家家》 / 《鬼灭之刃》 / 《排球少年》 / 《文豪野犬》 / 《夏目友人帐》 / 《月刊少女野崎君》</li>
                                 <li><strong class="text-gray-200">💛 游戏：</strong>《原神》(60级老咸鱼) / 《王者荣耀》(主辅，蔡文姬/瑶妹) / 《蛋仔派对》 / 《动森》 / 《星露谷物语》 / 爱看恐怖游戏实况</li>
@@ -435,16 +464,13 @@
          交互逻辑 JavaScript
          ========================================= -->
     <script>
-        // 💡 提示：如果你的 cosplay 正片图片也保存在 COSINTRODUCE 文件夹中，
-        // 你可以将下面数组里的网络链接替换为本地图片名，例如 "./cos1.jpg", "./cos2.jpg"
+        // 💡 画廊逻辑：替换为你本地目录的三张照片
         const imageUrls = [
-            "https://images.unsplash.com/photo-1498050108023-c5249f4df085?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1555066931-4365d14bab8c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
-            "https://images.unsplash.com/photo-1550439062-609e1531270e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+            "./violet3.png",
+            "./violet4.png",
+            "./violet5.png"
         ];
 
-        // 获取 DOM 元素
         const gallery = document.getElementById('gallery');
         const backdrop = document.getElementById('backdrop');
         const container = document.getElementById('images-container');
@@ -455,18 +481,15 @@
         let currentIndex = 0;
         let isExpanded = false;
 
-        // 1. 初始化并渲染图片
         imageUrls.forEach((src, idx) => {
             const img = document.createElement('img');
             img.src = src;
-            // 默认赋予第一张图片 active 状态
             img.className = `gallery-img ${idx === 0 ? 'active' : ''}`;
             container.appendChild(img);
         });
 
         const imgElements = document.querySelectorAll('.gallery-img');
 
-        // 更新轮播图状态的函数
         function updateCarousel() {
             imgElements.forEach((img, idx) => {
                 if(idx === currentIndex) {
@@ -477,72 +500,189 @@
             });
         }
 
-        // 2. 核心动画交互：点击右下角图片堆打开画廊
         gallery.addEventListener('click', (e) => {
-            // 如果已经是展开状态，则不触发
             if (!isExpanded) {
                 isExpanded = true;
-                
-                // 修改组件容器的 class，触发由 CSS 实现的位置与形变动画
                 gallery.classList.remove('collapsed');
                 gallery.classList.add('expanded');
-                
-                // 显示暗色背景遮罩
                 backdrop.classList.remove('opacity-0', 'pointer-events-none');
                 backdrop.classList.add('opacity-100');
-                
-                // 每次打开都重置到第一张
                 currentIndex = 0;
                 updateCarousel();
             }
         });
 
-        // 3. 关闭画廊函数
         function closeGallery() {
             if(isExpanded) {
                 isExpanded = false;
-                
                 gallery.classList.add('collapsed');
                 gallery.classList.remove('expanded');
-                
                 backdrop.classList.remove('opacity-100');
                 backdrop.classList.add('opacity-0', 'pointer-events-none');
             }
         }
 
-        // 绑定关闭事件
         closeBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // 阻止事件冒泡到画廊容器，防止立刻再次触发打开
+            e.stopPropagation(); 
             closeGallery();
         });
 
         backdrop.addEventListener('click', closeGallery);
 
-        // 4. 图片切换逻辑
         nextBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // 阻止事件冒泡
+            e.stopPropagation(); 
             currentIndex = (currentIndex + 1) % imageUrls.length;
             updateCarousel();
         });
 
         prevBtn.addEventListener('click', (e) => {
-            e.stopPropagation(); // 阻止事件冒泡
+            e.stopPropagation(); 
             currentIndex = (currentIndex - 1 + imageUrls.length) % imageUrls.length;
             updateCarousel();
         });
         
-        // 5. 添加键盘方向键支持
         document.addEventListener('keydown', (e) => {
             if(isExpanded) {
-                if(e.key === 'ArrowRight') {
-                    nextBtn.click();
-                } else if(e.key === 'ArrowLeft') {
-                    prevBtn.click();
-                } else if(e.key === 'Escape') {
-                    closeGallery();
-                }
+                if(e.key === 'ArrowRight') nextBtn.click();
+                else if(e.key === 'ArrowLeft') prevBtn.click();
+                else if(e.key === 'Escape') closeGallery();
             }
         });
+
+        // =========================================================================
+        // 6. 真实的 Web Audio API 发光正弦波可视化特效与播放器控制
+        // =========================================================================
+        const canvas = document.getElementById('wave-canvas');
+        const audioPlayerUI = document.getElementById('audio-player-ui');
+        const statusText = document.getElementById('audio-status-text');
+        const statusDot = document.getElementById('audio-status-dot');
+        const timeText = document.getElementById('audio-time');
+
+        if(canvas && audioPlayerUI) {
+            const ctx = canvas.getContext('2d');
+            
+            // 适应容器大小
+            function resizeCanvas() {
+                canvas.width = canvas.parentElement.clientWidth;
+                canvas.height = canvas.parentElement.clientHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // 引入你的音频文件
+            const bgm = new Audio('./R. City - Missing You.mp3');
+            bgm.loop = true;
+            
+            let audioCtx, analyser, dataArray;
+            let isPlaying = false;
+            let audioInitialized = false;
+
+            function formatTime(seconds) {
+                if(isNaN(seconds)) return "00:00";
+                const min = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const sec = Math.floor(seconds % 60).toString().padStart(2, '0');
+                return `${min}:${sec}`;
+            }
+
+            bgm.addEventListener('timeupdate', () => {
+                timeText.innerText = formatTime(bgm.currentTime);
+            });
+
+            audioPlayerUI.addEventListener('click', () => {
+                if (!audioInitialized) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioCtx.createAnalyser();
+                    const source = audioCtx.createMediaElementSource(bgm);
+                    source.connect(analyser);
+                    analyser.connect(audioCtx.destination);
+                    analyser.fftSize = 128; 
+                    dataArray = new Uint8Array(analyser.frequencyBinCount);
+                    audioInitialized = true;
+                }
+
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                if (isPlaying) {
+                    bgm.pause();
+                    statusText.innerText = "PAUSED";
+                    statusDot.classList.remove('animate-pulse', 'bg-cyan-400');
+                    statusDot.classList.add('bg-gray-500');
+                    statusDot.style.boxShadow = 'none';
+                } else {
+                    bgm.play();
+                    statusText.innerText = "PLAYING";
+                    statusDot.classList.add('animate-pulse', 'bg-cyan-400');
+                    statusDot.classList.remove('bg-gray-500');
+                    statusDot.style.boxShadow = '0 0 8px #22d3ee';
+                }
+                isPlaying = !isPlaying;
+            });
+
+            let time = 0;
+            const baseWaves = [
+                { color: 'rgba(34, 211, 238, 0.8)', baseAmp: 25, frequency: 0.03, speed: 0.05, phase: 0 },   
+                { color: 'rgba(251, 146, 60, 0.6)', baseAmp: 15, frequency: 0.04, speed: 0.03, phase: 2 },   
+                { color: 'rgba(255, 255, 255, 0.4)', baseAmp: 35, frequency: 0.02, speed: 0.07, phase: 4 },  
+                { color: 'rgba(56, 189, 248, 0.5)', baseAmp: 20, frequency: 0.05, speed: 0.04, phase: 1 }    
+            ];
+
+            const particles = Array.from({ length: 30 }).map(() => ({
+                x: Math.random(), 
+                y: Math.random(), 
+                speed: Math.random() * 0.02 + 0.01
+            }));
+
+            function drawWave() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.globalCompositeOperation = 'screen';
+
+                let audioVolume = 0;
+                if (audioInitialized && isPlaying) {
+                    analyser.getByteFrequencyData(dataArray);
+                    let sum = 0;
+                    for(let i = 0; i < 10; i++) {
+                        sum += dataArray[i];
+                    }
+                    audioVolume = sum / 10; 
+                }
+
+                const ampMultiplier = isPlaying ? 0.2 + (audioVolume / 255) * 2.5 : 0.2;
+                const particleBoost = isPlaying ? (audioVolume / 255) * 40 : 0;
+
+                ctx.fillStyle = 'rgba(34, 211, 238, 0.3)';
+                particles.forEach(p => {
+                    const px = p.x * canvas.width;
+                    const py = canvas.height - ( (p.y + time * p.speed) % 1 ) * (canvas.height * 0.6 + particleBoost);
+                    ctx.fillRect(px, py, 2, Math.random() * 8 + 2 + (particleBoost / 5)); 
+                });
+
+                baseWaves.forEach((wave) => {
+                    ctx.beginPath();
+                    ctx.moveTo(0, canvas.height / 2);
+                    
+                    const currentAmp = wave.baseAmp * ampMultiplier;
+
+                    for (let x = 0; x < canvas.width; x++) {
+                        const envelope = Math.sin((x / canvas.width) * Math.PI);
+                        const y = Math.sin(x * wave.frequency + time * wave.speed + wave.phase) * currentAmp * envelope;
+                        ctx.lineTo(x, canvas.height / 2 + y);
+                    }
+                    
+                    ctx.strokeStyle = wave.color;
+                    ctx.lineWidth = 2;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = wave.color;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0; 
+                });
+
+                time += 1;
+                requestAnimationFrame(drawWave);
+            }
+            drawWave(); 
+        }
 
     </script>
 </body>
